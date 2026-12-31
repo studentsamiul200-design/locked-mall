@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Locked Mall</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Portrait rotation hint -->
+    <div id="rotate-overlay" class="overlay hidden">
+      <div class="rotate-card">
+        <div class="rotate-icon">↻</div>
+        <h2>Rotate Phone to Landscape</h2>
+        <p>Locked Mall is designed for landscape play.</p>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="title-screen" class="overlay">
+      <div class="title-box">
+        <h1>LOCKED MALL</h1>
+        <p class="subtitle">50 locks. One exit. Don't lose the light.</p>
+        <div class="menu-buttons">
+          <button id="btn-play" class="btn primary">NEW GAME</button>
+          <button id="btn-continue" class="btn hidden">CONTINUE</button>
+        </div>
+        <div class="quality-row">
+          <span>Graphics:</span>
+          <button class="q-btn" data-q="low">Low</button>
+          <button class="q-btn active" data-q="medium">Med</button>
+          <button class="q-btn" data-q="high">High</button>
+        </div>
+        <p class="hint-text">Left thumb: Move · Right side: Look · Tap buttons for Torch / Use / Map</p>
+      </div>
+    </div>
+
+    <!-- HUD (in-game) -->
+    <div id="hud" class="hidden">
+      <!-- Top bar: subtle survival bars + gate counter + pause -->
+      <div class="hud-top">
+        <div class="vitals">
+          <div class="vital-bar" title="Health"><span class="v-label">HP</span><div class="bar-bg"><div id="bar-hp" class="bar-fill hp"></div></div></div>
+          <div class="vital-bar" title="Hunger"><span class="v-label">FD</span><div class="bar-bg"><div id="bar-food" class="bar-fill food"></div></div></div>
+          <div class="vital-bar" title="Thirst"><span class="v-label">WT</span><div class="bar-bg"><div id="bar-water" class="bar-fill water"></div></div></div>
+          <div class="vital-bar" title="Battery"><span class="v-label">BT</span><div class="bar-bg"><div id="bar-bat" class="bar-fill bat"></div></div></div>
+        </div>
+
+        <div class="top-right">
+          <div id="zone-tag" class="chip">ATRIUM</div>
+          <div id="key-tag" class="chip keys">🔑 <span id="key-count">0</span> / <span id="lock-count">0/50</span></div>
+          <button id="btn-device" class="icon-btn" title="Device">📱</button>
+          <button id="btn-map" class="icon-btn" title="Map">🗺</button>
+          <button id="btn-pause" class="icon-btn" title="Pause">❚❚</button>
+        </div>
+      </div>
+
+      <!-- Crosshair & interact prompt -->
+      <div id="crosshair">+</div>
+      <div id="prompt" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
+
+      <!-- Virtual Controls -->
+      <div id="joystick-zone">
+        <div id="joystick-base">
+          <div id="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div id="look-zone"></div>
+
+      <div class="action-buttons">
+        <button id="btn-interact" class="act-btn interact">USE</button>
+        <button id="btn-torch" class="act-btn torch">TORCH</button>
+        <button id="btn-sprint" class="act-btn sprint">RUN</button>
+        <button id="btn-inv" class="act-btn inv">BAG</button>
+      </div>
+    </div>
+
+    <!-- Handheld Device Panel -->
+    <div id="device-panel" class="modal hidden">
+      <div class="device-screen">
+        <div class="dev-header">
+          <span>MALL-OS v2.4</span>
+          <button id="close-device" class="close-btn">✕</button>
+        </div>
+        <div class="dev-grid">
+          <div class="dev-cell"><label>TIME</label><div id="dev-time">08:00</div></div>
+          <div class="dev-cell"><label>CYCLE</label><div id="dev-cycle">DAY</div></div>
+          <div class="dev-cell"><label>DAYS</label><div id="dev-day">1</div></div>
+          <div class="dev-cell"><label>POWER</label><div id="dev-power" class="pwr-on">ONLINE</div></div>
+        </div>
+        <div class="dev-countdown">
+          <div id="dev-timer-label">NEXT OUTAGE IN</div>
+          <div id="dev-timer">02:00</div>
+        </div>
+        <div class="dev-footer">
+          <span>TORCH: <b id="dev-bat">100%</b></span>
+          <span>LOCKS: <b id="dev-locks">0/50</b></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map Modal (Fog of War) -->
+    <div id="map-panel" class="modal hidden">
+      <div class="panel-card map-card">
+        <div class="panel-header">
+          <span>MALL MAP — FOG OF WAR</span>
+          <button id="close-map" class="close-btn">✕</button>
+        </div>
+        <canvas id="map-canvas" width="520" height="320"></canvas>
+        <div class="map-legend">
+          <span><i style="background:#5bf"></i> You</span>
+          <span><i style="background:#4f8"></i> Charger</span>
+          <span><i style="background:#fb4"></i> Main Gate</span>
+          <span><i style="background:#777"></i> Explored</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inventory Modal -->
+    <div id="inv-panel" class="modal hidden">
+      <div class="panel-card inv-card">
+        <div class="panel-header">
+          <span>INVENTORY</span>
+          <button id="close-inv" class="close-btn">✕</button>
+        </div>
+        <div class="inv-list">
+          <div class="inv-row">
+            <div><b>🔑 Keys</b><small>Unlock the 50 padlocks at the Main Gate</small></div>
+            <span id="inv-keys" class="inv-num">0</span>
+          </div>
+          <div class="inv-row">
+            <div><b>🥫 Canned Food</b><small>Restores +38 Hunger</small></div>
+            <div class="inv-act"><span id="inv-food" class="inv-num">0</span><button id="use-food" class="btn small">EAT</button></div>
+          </div>
+          <div class="inv-row">
+            <div><b>💧 Water Bottle</b><small>Restores +42 Thirst</small></div>
+            <div class="inv-act"><span id="inv-water" class="inv-num">0</span><button id="use-water" class="btn small">DRINK</button></div>
+          </div>
+          <div class="inv-row">
+            <div><b>🔋 Spare Battery</b><small>Restores +40% Torch Battery</small></div>
+            <div class="inv-act"><span id="inv-battery" class="inv-num">0</span><button id="use-battery" class="btn small">USE</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="pause-panel" class="modal hidden">
+      <div class="panel-card">
+        <h2>PAUSED</h2>
+        <div class="quality-row">
+          <span>Graphics:</span>
+          <button class="q-btn" data-q="low">Low</button>
+          <button class="q-btn active" data-q="medium">Med</button>
+          <button class="q-btn" data-q="high">High</button>
+        </div>
+        <div class="menu-buttons">
+          <button id="btn-resume" class="btn primary">RESUME</button>
+          <button id="btn-save" class="btn">SAVE NOW</button>
+          <button id="btn-restart" class="btn danger">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Win Screen -->
+    <div id="end-panel" class="modal hidden">
+      <div class="panel-card end-card">
+        <h2 id="end-title">GAME OVER</h2>
+        <p id="end-reason"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <button id="btn-end-restart" class="btn primary">PLAY AGAIN</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
